@@ -39,6 +39,7 @@ kind_whitelist:
     - "23334"  # TV watching ping (ephemeral, not stored): without it every set reads 1 WATCHING
     - "33340"  # item listings, the ITEM FEED (DECK-0004 §4)
     - "3367"   # color palettes an SNO object names by nevent (DECK-0003 §1.3b)
+    - "13334"  # beacon flares (ONOSENDAI, owner rulings 2026-12-11): replaceable, one per pubkey; NIP-40 expiration at created_at + 600; NIP-13 work on the id (checked by clients, not the relay); an out marker (status out, no work) replaces one picked up early
     # Seeds (DECK-0008, cyberspace #91); size caps in config.yml
     - "3350"   # DNA: SEEDO text (at most 8,192 bytes), or a mixed DNA (empty content, NIP-13 work)
     - "3352"   # tend: work given to a seed, sealed with the bag's key
