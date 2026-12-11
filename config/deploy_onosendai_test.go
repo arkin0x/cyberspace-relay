@@ -84,7 +84,8 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 	// 30078, added 2026-11-15 for ONOSENDAI's hidden list record; Nostr
 	// Connect, 24133, added 2026-11-19 for ONOSENDAI's signer app login;
 	// TERRAIN block layers, 33339, added 2026-11-24, DECK-0009; blueprint
-	// records, 33343, added 2026-11-27, DECK-0010).
+	// records, 33343, added 2026-11-27, DECK-0010; beacon flares, 13334, added
+	// 2026-12-11).
 	published := map[int]string{
 		3333:  "movement chain",
 		33330: "hidden bags",
@@ -114,6 +115,7 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 		24133: "Nostr Connect (NIP-46)",
 		33339: "TERRAIN block layers",
 		33343: "blueprint records",
+		13334: "beacon flares",
 	}
 	for k, what := range published {
 		if !kinds[k] {
