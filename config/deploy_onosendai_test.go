@@ -301,11 +301,14 @@ func nip01Event(t *testing.T, kind int, content string, tags [][]string) []byte 
 // alt and prize text 280. The sealed prize fills the rest. The DECK bounds
 // nothing else that can hold such a character, except fields and tags a
 // reader ignores; the cap is the 106,496 B §10 asks for.
-// For an Aurora (33344), the bound is the largest standing version a reader
-// accepts (DECK-0010 §8.8.4, §8.8.7 check 1: exactly the tags shown, so no
-// others): empty content, d, version, H, the sealed payload of §8.8.5 with
-// a 20-digit placed, an alt of 280 bytes all of which json.Marshal escapes,
-// and no-broadcast.
+// For an Aurora (33344), the bound is the largest version a writer following
+// DECK-0010 §8.8.4 and §8.8.5 makes (§8.8.7 check 1: exactly the tags shown,
+// so no others): empty content, d, version, H, the sealed payload of §8.8.5
+// as compact JSON with a 20-digit placed, an alt of 280 bytes all of which
+// json.Marshal escapes, and no-broadcast. An out version has no payload and
+// is smaller. Readers ignore unknown payload fields and JSON allows any
+// whitespace, so what a reader accepts has no bound; the cap leaves 1,704 B
+// for fields a later revision may add.
 func TestOnosendaiCapsFitAnUpperBound(t *testing.T) {
 	cfg := onosendaiConfig(t)
 	limiter := NewSizeLimiter(cfg.RateLimit.MaxEventSize)
