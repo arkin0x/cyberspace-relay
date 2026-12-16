@@ -59,6 +59,15 @@ kind_whitelist:
     # #d with no AUTH (§10). Its card, 3343, only rides inside bags and chests
     # and stays refused (header). Size cap in config.yml.
     - "33343"  # blueprint records, DECK-0010, addressable
+    # The Aurora (DECK-0010 §8.8, owner go 2026-12-16): a rare item that sets
+    # a room's sky. One per owner per height-12 room, d = the room's lookup
+    # id; the colour and coordinate sealed with the room's key; a pick-up is
+    # an out version (status out) or a NIP-09 deletion. Readers read it by #d
+    # with no AUTH. Clients should pick up with an out version: grain keeps
+    # no record of a deleted address, so anyone holding the last standing
+    # version can republish it after a NIP-09 pick-up, while an out version
+    # refuses every older one. Size cap in config.yml.
+    - "33344"  # Auroras, DECK-0010 §8.8, addressable, sealed
     # glyphbyte (owner, 2026-11-08: "make sure the onosendai relay accepts glyphbyte event kinds")
     - "1738"   # cairns: one URL, found by event-id prefix (glyphbyte spec/CAIRN.md)
     - "35129"  # the glyphbyte napplet (its HTML lives on Blossom; the event points to it)

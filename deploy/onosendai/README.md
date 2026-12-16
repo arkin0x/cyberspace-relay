@@ -21,6 +21,7 @@ region.)
 | 33338 | Cyberspace TV upgrade announcements (ONOSENDAI): one per version; TV plays only the announcer key's | anyone |
 | 33339 | TERRAIN block layers (DECK-0009): one per builder key per chunk, replaced by `d`, sealed with the chunk's region key; at most 256 KB | anyone |
 | 33343 | blueprint records (DECK-0010): one per creator per lookup, replaced by `d`, the prize sealed with the key the arrangement makes; at most 104 KB. The card (3343) rides inside bags and chests and is refused alone | anyone |
+| 33344 | Auroras (DECK-0010 §8.8): one per owner per room, replaced by `d` (the room's lookup id), the colour and coordinate sealed with the room's key; at most 4 KB. Pick up with an out version: a NIP-09 deletion can be undone by republishing the deleted version | anyone |
 | 1738, 35129 | glyphbyte: cairns (one URL, found by event-id prefix) and the glyphbyte napplet | anyone |
 | 0, 5, 7, 1111, 10000, 10002, 10050, 10063 | profiles, deletions, reactions, comments, mute lists, relay lists, DM inbox lists, Blossom lists | anyone |
 | 30078 | NIP-78 app data: ONOSENDAI's private record of your own hides (`d` = `onosendai/hides/<i>`), sealed to your own key | anyone |
