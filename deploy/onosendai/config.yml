@@ -222,6 +222,15 @@ rate_limit:
     # bags and chests, under max_event_size.
     - kind: 33343 # blueprint record
       max_size: 106496 # 104KB - the DECK's 98,304 B limit plus room for json.Marshal escapes (DECK-0010 §10)
+    # Auroras (DECK-0010 §8.8.4), 2026-12-16: content is empty and readers
+    # ignore a version with any tag past d, version, H, encrypted (or status
+    # out), alt and no-broadcast. The sealed payload is four fields (v, C,
+    # colour, placed), about 200 B of base64; alt is at most 280 bytes, the
+    # one field where grain's json.Marshal can turn each byte into six. The
+    # largest version a reader accepts measures about 2.4 KB; 4 KB leaves
+    # some 1.6 KB for payload fields a later revision may add.
+    - kind: 33344 # Aurora
+      max_size: 4096 # 4KB - the largest valid version (alt escaped) is about 2.4 KB
     # ONOSENDAI hidden list record (NIP-78), 2026-11-15: a shard's sealed text is
     # at most 40,000 base64 characters before NIP-44 (about 54,700 after), plus
     # the wrapped record key (some 200 B), a d and a client tag. Base64 has no

@@ -85,7 +85,7 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 	// Connect, 24133, added 2026-11-19 for ONOSENDAI's signer app login;
 	// TERRAIN block layers, 33339, added 2026-11-24, DECK-0009; blueprint
 	// records, 33343, added 2026-11-27, DECK-0010; beacon flares, 13334, added
-	// 2026-12-11).
+	// 2026-12-11; Auroras, 33344, added 2026-12-16, DECK-0010 §8.8).
 	published := map[int]string{
 		3333:  "movement chain",
 		33330: "hidden bags",
@@ -116,6 +116,7 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 		33339: "TERRAIN block layers",
 		33343: "blueprint records",
 		13334: "beacon flares",
+		33344: "Auroras",
 	}
 	for k, what := range published {
 		if !kinds[k] {
@@ -300,6 +301,11 @@ func nip01Event(t *testing.T, kind int, content string, tags [][]string) []byte 
 // alt and prize text 280. The sealed prize fills the rest. The DECK bounds
 // nothing else that can hold such a character, except fields and tags a
 // reader ignores; the cap is the 106,496 B §10 asks for.
+// For an Aurora (33344), the bound is the largest standing version a reader
+// accepts (DECK-0010 §8.8.4, §8.8.7 check 1: exactly the tags shown, so no
+// others): empty content, d, version, H, the sealed payload of §8.8.5 with
+// a 20-digit placed, an alt of 280 bytes all of which json.Marshal escapes,
+// and no-broadcast.
 func TestOnosendaiCapsFitAnUpperBound(t *testing.T) {
 	cfg := onosendaiConfig(t)
 	limiter := NewSizeLimiter(cfg.RateLimit.MaxEventSize)
@@ -396,6 +402,18 @@ func TestOnosendaiCapsFitAnUpperBound(t *testing.T) {
 		t.Errorf("kind 33343 is capped at %d B, under the 106,496 B DECK-0010 §10 asks for", c)
 	}
 
+	// Aurora (DECK-0010 §8.8.4, §8.8.5): the payload is sealed as
+	// CYBERSPACE_V2 §7.6 seals a bag (nonce, ciphertext, tag, base64).
+	auroraPlain := `{"v":1,"C":"` + hex64 + `","color":"#ffffff","placed":` + strings.Repeat("9", 20) + `}`
+	auroraTags := [][]string{
+		{"d", hex64},
+		{"version", "1"},
+		{"H", "12"},
+		{"encrypted", "aes-256-gcm", base64.StdEncoding.EncodeToString(make([]byte, 12+len(auroraPlain)+16))},
+		{"alt", strings.Repeat("<", 280)},
+		{"no-broadcast"},
+	}
+
 	for _, c := range []struct {
 		kind    int
 		what    string
@@ -407,6 +425,7 @@ func TestOnosendaiCapsFitAnUpperBound(t *testing.T) {
 		{33338, "TV upgrade announcement", words, announceTags},
 		{33339, "TERRAIN block layer", layerContent, layerTags},
 		{33343, "blueprint record", recordContent, recordTags},
+		{33344, "Aurora", "", auroraTags},
 	} {
 		limit, ok := caps[c.kind]
 		if !ok {
