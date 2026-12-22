@@ -23,6 +23,16 @@ services:
       - relay-data:/data
     expose:
       - "8181"
+    # The relay writes two lines for each event it takes, and Docker keeps
+    # its own copy of them with no end unless told one. This keeps the last
+    # 1 GB, about two days at ten live messages a second without a pause. The
+    # log in /data is grain's own and is rotated by grain. A change here
+    # needs the container made again: see README.md, "The container's log".
+    logging:
+      driver: json-file
+      options:
+        max-size: 200m
+        max-file: "5"
     networks:
       - edge
 

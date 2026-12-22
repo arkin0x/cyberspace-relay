@@ -334,6 +334,16 @@ triggering restart`, then `Server instance started successfully`; the
 config.yml write also logs `Rate limiters configured (per-client)` with
 ws_limit 60 and req_limit 20. With no config change to apply, skip step 5.
 
+## The container's log
+
+`docker-compose.yml` keeps the last 1 GB of what the relay prints (`logging`,
+five files of 200 MB). Docker reads that setting only when it makes a
+container, so the relay's has to be made again for it to count: `$C up -d`
+does so by itself, with no build, and step 4 above does it anyway. The relay is
+down for a few seconds, clients reconnect, and the volume with its events and
+config is untouched. The old container's log goes with it, so copy out what is
+still wanted first: `$C logs --no-color relay | gzip > $B/relay-log.$S.gz`.
+
 ## Changing the config on the droplet
 
 grain watches `config.yml` and `whitelist.yml` in `/data` and reloads when the
