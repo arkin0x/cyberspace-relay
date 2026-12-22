@@ -245,7 +245,7 @@ rate_limit:
     # (277,795 B) about 437,000 B, padded and in base64.
     # Live state (ONOSENDAI), 2026-12-22: the plaintext is at most 8 path
     # points, 8 looks, 32 notes and a voucher, sealed (AES-256-GCM) and base64,
-    # with one d tag. Writers never sign one over 4,096 bytes and readers drop
+    # with a d and a client tag. Writers never sign one over 4,096 bytes and readers drop
     # longer ones. Base64 has no character json.Marshal escapes.
     - kind: 23335 # live state
       max_size: 4096 # 4KB - the format's own limit

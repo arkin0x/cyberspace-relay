@@ -764,7 +764,7 @@ func TestOnosendaiLiveState(t *testing.T) {
 	for _, l := range cfg.RateLimit.KindSizeLimits {
 		limiter.AddKindSizeLimit(l.Kind, l.MaxSize)
 	}
-	room := [][]string{{"d", strings.Repeat("a", 64)}}
+	room := [][]string{{"d", strings.Repeat("a", 64)}, {"client", "ONOSENDAI"}}
 	sealed := func(plain int) string { return base64.StdEncoding.EncodeToString(make([]byte, 12+plain+16)) }
 	// The most plaintext a writer puts in one: its whole event is 4,096 bytes.
 	biggest := 0
