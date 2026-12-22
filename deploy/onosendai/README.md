@@ -311,11 +311,13 @@ diff -u $B/config.yml.$S deploy/onosendai/config.yml
 #    If a diff shows more than the change you are applying (a setting changed
 #    through /admin or by hand lives only on the volume), stop and carry it
 #    into the repo file first, or it is lost.
-#    b. The whitelist, then config.yml, one at a time.
-$C exec -T relay sh -c 'cat > /data/whitelist.yml' < deploy/onosendai/whitelist.yml
-sleep 8; $C logs --since 20s relay | grep -E 'triggering restart|Whitelist configuration loaded|Server instance started|Failed'
+#    b. config.yml, then the whitelist, one at a time: a new kind's size cap and
+#       limits are in place before the relay lets the kind in. Undoing it is the
+#       other way round, the whitelist first.
 $C exec -T relay sh -c 'cat > /data/config.yml' < deploy/onosendai/config.yml
 sleep 8; $C logs --since 20s relay | grep -E 'triggering restart|Rate limiters configured|Server instance started|Failed'
+$C exec -T relay sh -c 'cat > /data/whitelist.yml' < deploy/onosendai/whitelist.yml
+sleep 8; $C logs --since 20s relay | grep -E 'triggering restart|Whitelist configuration loaded|Server instance started|Failed'
 
 # 6. Log checks: the relay is up on the new build and the new config.
 $C ps
