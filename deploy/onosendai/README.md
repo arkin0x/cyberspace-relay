@@ -15,6 +15,7 @@ region.)
 | 321 | block anchors, the hyperspace stops (DECK-0001), from the NTH publisher | anyone |
 | 23330 | ephemeral chat envelope (relayed, never stored); its 23333 line rides inside it, never bare | anyone |
 | 23334 | TV watching ping (ephemeral, never stored); without it every TV set reads 1 WATCHING | anyone |
+| 23335 | live state (ONOSENDAI): how somebody moves between their movement events (ephemeral, never stored), sealed with their room's key; at most 4 KB, 3 a second per connection, 6 a second per key. The voucher (23336) rides sealed inside it and is refused alone | anyone |
 | 33340, 3367 | item listings (the ITEM FEED, DECK-0004 §4), color palettes objects name by nevent (DECK-0003 §1.3b) | anyone |
 | 13334 | beacon flares (ONOSENDAI): replaceable, one per pubkey; expire 10 min after created_at (NIP-40); clients check the NIP-13 work | anyone |
 | 3350, 3352 | Seeds (DECK-0008): DNA and tends (a seed, 3351, rides inside bags and is refused alone) | anyone |
@@ -83,6 +84,24 @@ them:
   connection that answers nothing for 75 s (two pings and 15 s) is gone and is
   closed at the next ping, 75 to 90 s after it went quiet. Behind Caddy that answer is the only way to tell: a write to Caddy
   never fails. A connection that holds nothing is closed as before.
+
+23335 was added on 2026-12-22 for live state (owner go): ONOSENDAI shows how
+the people near you are moving between their movement events. How the relay
+treats it:
+
+- Anyone may publish one and anyone may read them, with no AUTH.
+- It is ephemeral: it goes live to the matching subscriptions
+  (`{"kinds":[23335],"#d":[<room ids>]}`) and is never stored, so a REQ made
+  after it was sent does not return it.
+- The content is sealed with the room's key, so the relay cannot read it. What
+  it sees is a session key (a throwaway, new every day, not the player's
+  npub), the room's id, the size, the time and the connection it came from,
+  which is the one that also carries that player's movement events.
+- Size cap 4 KB (`kind_size_limits`), 3 a second per connection
+  (`kind_limits`), 6 a second per key over all connections
+  (`pubkey_kind_limits`). config.yml says why, and what the last one costs.
+- 23336, the voucher that ties a session key to a player, rides sealed inside
+  a 23335. It stays refused alone: published bare it would name the player.
 
 30078 was added on 2026-11-15 for ONOSENDAI's hidden list sync (owner ruling,
 option A): one private record of your hides, NIP-44 sealed to your own key,

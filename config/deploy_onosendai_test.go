@@ -85,7 +85,7 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 	// Connect, 24133, added 2026-11-19 for ONOSENDAI's signer app login;
 	// TERRAIN block layers, 33339, added 2026-11-24, DECK-0009; blueprint
 	// records, 33343, added 2026-11-27, DECK-0010; beacon flares, 13334, added
-	// 2026-12-11).
+	// 2026-12-11; live state, 23335, added 2026-12-22).
 	published := map[int]string{
 		3333:  "movement chain",
 		33330: "hidden bags",
@@ -116,6 +116,7 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 		33339: "TERRAIN block layers",
 		33343: "blueprint records",
 		13334: "beacon flares",
+		23335: "live state",
 	}
 	for k, what := range published {
 		if !kinds[k] {
@@ -145,6 +146,11 @@ func TestOnosendaiWhitelistRefusesWhatTheOwnerRefused(t *testing.T) {
 	// The inner chat line rides inside a 23330 and is never published bare.
 	if kinds[23333] {
 		t.Error("whitelist.yml accepts kind 23333 bare; it only rides inside a 23330")
+	}
+	// The voucher for a live state session key rides sealed inside a 23335.
+	// Bare, it would tell everybody which player the session key is.
+	if kinds[23336] {
+		t.Error("whitelist.yml accepts kind 23336 bare; it only rides inside a 23335")
 	}
 	// A Seeds seed is an item inside a bag and MUST NOT be published on its
 	// own (DECK-0008 §8.2): its C is the place the bag protects.
@@ -740,6 +746,94 @@ func TestOnosendaiAvatarPerAuthorLimit(t *testing.T) {
 		if got := take(l, "alice", kind, 200); got != 200 {
 			t.Errorf("kind %d is limited per author (%d of 200)", kind, got)
 		}
+	}
+}
+
+// Live state (owner go, 2026-12-22): sent live and never stored, capped at
+// the format's own 4,096 bytes, and limited per connection and per author.
+// A client that keeps to its own rules (one a second, two when its path winds,
+// now and then one more) must never meet either limit; a flood must.
+func TestOnosendaiLiveState(t *testing.T) {
+	const kind = 23335
+	if !onosendaiKinds(t)[kind] {
+		t.Fatal("whitelist.yml refuses kind 23335 (live state)")
+	}
+	cfg := onosendaiConfig(t)
+
+	limiter := NewSizeLimiter(cfg.RateLimit.MaxEventSize)
+	for _, l := range cfg.RateLimit.KindSizeLimits {
+		limiter.AddKindSizeLimit(l.Kind, l.MaxSize)
+	}
+	room := [][]string{{"d", strings.Repeat("a", 64)}}
+	sealed := func(plain int) string { return base64.StdEncoding.EncodeToString(make([]byte, 12+plain+16)) }
+	// The most plaintext a writer puts in one: its whole event is 4,096 bytes.
+	biggest := 0
+	for n := 0; grainEventSize(t, kind, sealed(n), room) <= 4096; n++ {
+		biggest = n
+	}
+	if biggest < 2600 {
+		t.Fatalf("a 4,096 byte event holds only %d bytes of plaintext; the format needs about 2,600", biggest)
+	}
+	if ok, msg := limiter.AllowSize(kind, grainEventSize(t, kind, sealed(biggest), room)); !ok {
+		t.Errorf("the largest honest message is refused: %s", msg)
+	}
+	if ok, _ := limiter.AllowSize(kind, grainEventSize(t, kind, sealed(biggest+3), room)); ok {
+		t.Error("a message over 4,096 bytes is accepted")
+	}
+
+	var conn *cfgType.KindLimitConfig
+	for i, l := range cfg.RateLimit.KindLimits {
+		if l.Kind == kind {
+			conn = &cfg.RateLimit.KindLimits[i]
+		}
+	}
+	if conn == nil {
+		t.Fatal("rate_limit.kind_limits has no entry for 23335: a connection could send 50 a second (ephemeral)")
+	}
+	if conn.Limit < 2 || conn.Burst < 5 {
+		t.Errorf("23335 per connection %v a second, burst %d: a client whose path winds sends 2 a second", conn.Limit, conn.Burst)
+	}
+	if left := cfg.RateLimit.EventLimit - conn.Limit; left < 5 {
+		t.Errorf("23335 at %v a second leaves %v of event_limit for movement events on the same socket", conn.Limit, left)
+	}
+
+	var author *cfgType.PubkeyKindLimitConfig
+	for i, l := range cfg.RateLimit.PubkeyKindLimits {
+		if l.Kind == kind {
+			author = &cfg.RateLimit.PubkeyKindLimits[i]
+		}
+	}
+	if author == nil {
+		t.Fatal("rate_limit.pubkey_kind_limits has no entry for 23335")
+	}
+	// Reads are open, so anyone can replay a key's old messages. One
+	// connection replaying as fast as it may must leave an honest client's 2 a
+	// second.
+	if perSecond := author.PerHour / 3600; perSecond < conn.Limit+2 {
+		t.Errorf("23335 per author %v a second: one connection replaying at %v a second starves the author", perSecond, conn.Limit)
+	}
+	if author.PerHour/3600 > 20 {
+		t.Errorf("23335 per author %v an hour is no limit", author.PerHour)
+	}
+
+	// The limit as the relay builds it, over ten minutes: an honest client at 2
+	// a second beside one replaying connection is never refused, and a key
+	// flooded from everywhere is held to its rate.
+	clk := &fakeClock{t: time.Unix(1_800_000_000, 0)}
+	l := newPubkeyKindLimiter(maxPubkeyKindBuckets, clk.now)
+	l.configure(cfg.RateLimit.PubkeyKindLimits)
+	take(l, "player", kind, conn.Burst) // the replayer's burst
+	flooded := 0
+	for s := 0; s < 600; s++ {
+		clk.t = clk.t.Add(time.Second)
+		take(l, "player", kind, int(conn.Limit))
+		if got := take(l, "player", kind, 2); got != 2 {
+			t.Fatalf("second %d: %d of an honest client's 2 messages allowed beside one replaying connection", s, got)
+		}
+		flooded += take(l, "flooder", kind, 100)
+	}
+	if most := int(author.PerHour/6) + author.Burst; flooded > most {
+		t.Errorf("a flooded key got %d messages through in ten minutes, over %d", flooded, most)
 	}
 }
 

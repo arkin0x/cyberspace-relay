@@ -39,6 +39,13 @@ kind_whitelist:
     - "23330"  # ephemeral chat envelope (not stored); its 23333 line rides inside, never bare
     - "321"    # block anchors (DECK-0001), from the NTH publisher: the hyperspace stops
     - "23334"  # TV watching ping (ephemeral, not stored): without it every set reads 1 WATCHING
+    # LIVE STATE (ONOSENDAI, owner go 2026-12-22): how somebody is moving
+    # between their movement events, sent live and never stored. Sealed with
+    # the key of the 4,096 gibson room it happens in, signed by a throwaway
+    # session key, one d tag (the room's lookup id) and nothing else. The
+    # identity's voucher for the session key (23336) rides sealed inside it and
+    # stays refused alone. Size cap and rates in config.yml.
+    - "23335"  # live state (ephemeral, not stored)
     - "33340"  # item listings, the ITEM FEED (DECK-0004 §4)
     - "3367"   # color palettes an SNO object names by nevent (DECK-0003 §1.3b)
     - "13334"  # beacon flares (ONOSENDAI, owner rulings 2026-12-11): replaceable, one per pubkey; NIP-40 expiration at created_at + 600; NIP-13 work on the id (checked by clients, not the relay); an out marker (status out, no work) replaces one picked up early
