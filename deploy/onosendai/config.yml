@@ -243,6 +243,12 @@ rate_limit:
     # max_event_size, like every kind: the largest bag (240,000 B, ONOSENDAI's
     # signBag cap) is a 349,620 B request and the largest object seen
     # (277,795 B) about 437,000 B, padded and in base64.
+    # Live state (ONOSENDAI), 2026-12-22: the plaintext is at most 8 path
+    # points, 8 looks, 32 notes and a voucher, sealed (AES-256-GCM) and base64,
+    # with a d and a client tag. Writers never sign one over 4,096 bytes and readers drop
+    # longer ones. Base64 has no character json.Marshal escapes.
+    - kind: 23335 # live state
+      max_size: 4096 # 4KB - the format's own limit
     - kind: 24133 # Nostr Connect request or response (NIP-46)
       max_size: 524288 # 512KB - max_event_size: a request to sign any event this relay takes up to about 340 KB
 
@@ -285,7 +291,17 @@ rate_limit:
   #   - kind: 30023   # Long-form articles — usually authored slowly
   #     limit: 1
   #     burst: 3
-  kind_limits: []
+  #
+  # ONOSENDAI, 2026-12-22: live state (23335). A moving client sends one a
+  # second, up to two when its path winds, and one more when it answers a
+  # newcomer or crosses into another room. The ephemeral category would allow
+  # 50 a second. 3 is three times normal use and leaves 7 of event_limit's 10
+  # a second for movement events on the same socket. The burst lets a phone
+  # that was offline for a few seconds send what it held.
+  kind_limits:
+    - kind: 23335 # live state
+      limit: 3
+      burst: 10
 
   # Per-author limits: events of a kind each pubkey may publish, counted
   # across every connection and kept across reconnects (kind_limits above
@@ -324,3 +340,19 @@ rate_limit:
       per_hour: 12
       burst: 6
       label: avatars
+    # ONOSENDAI, 2026-12-22: live state (23335), which goes out to everybody in
+    # its room. The author is a session key, one per device per day. The limit
+    # is twice what one connection may send (kind_limits, 3 a second), so a
+    # client never meets it, and a key used from many connections at once is
+    # held to 6 a second in all.
+    # The weakness named for 24133 above holds here too: anyone may read 23335
+    # and send a key's old messages again after 30 seconds. At twice one
+    # connection's rate it takes at least two connections doing nothing else to
+    # spend a key's budget. What the player loses then is only their live
+    # movement: they are drawn from their movement events (3333, not limited),
+    # as before live state. If that is ever seen, remove this entry; the
+    # per-connection limit stays.
+    - kind: 23335 # live state
+      per_hour: 21600
+      burst: 20
+      label: live movement messages
