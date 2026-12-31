@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	nostr "github.com/0ceanslim/grain/server/types"
 )
@@ -454,5 +455,82 @@ func TestNameTextRules(t *testing.T) {
 		if isCanonicalDecimal(c.s) != c.ok {
 			t.Errorf("decimal %q: %v", c.s, !c.ok)
 		}
+	}
+}
+
+// A placed far too long to be a time is refused as later than created_at
+// without being parsed: 30,000 digits cost no more than ten. So is one past
+// int64, and one of 19 digits after created_at; one equal to it is valid.
+func TestNamePlacedBounds(t *testing.T) {
+	nv := loadNameVectors(t)
+	var standing nostr.Event
+	for _, r := range nv.Records {
+		if r.Name == "standing" {
+			standing = r.Event
+		}
+	}
+	with := func(placed string) nostr.Event {
+		e := standing
+		e.Tags = make([][]string, len(standing.Tags))
+		for i, tag := range standing.Tags {
+			e.Tags[i] = append([]string(nil), tag...)
+			if tag[0] == "placed" {
+				e.Tags[i][1] = placed
+			}
+		}
+		return e
+	}
+	for _, c := range []struct {
+		placed, want string
+	}{
+		{"9" + strings.Repeat("0", 29_999), "placed after created_at"},
+		{"9223372036854775808", "placed after created_at"}, // int64 + 1
+		{"9223372036854775807", "placed after created_at"},
+		{"10000000000000000000", "placed after created_at"}, // 20 digits
+		{strconv.FormatInt(standing.CreatedAt+1, 10), "placed after created_at"},
+		{strconv.FormatInt(standing.CreatedAt, 10), ""},
+		{"0", ""},
+	} {
+		start := time.Now()
+		_, reason := CheckNameRecord(with(c.placed), nameVectorsNow)
+		if reason != c.want {
+			t.Errorf("placed of %d digits: %q, want %q", len(c.placed), reason, c.want)
+		}
+		if d := time.Since(start); d > 100*time.Millisecond {
+			t.Errorf("placed of %d digits took %v", len(c.placed), d)
+		}
+	}
+}
+
+// NameProofPrice does not trust its caller: a tier that is not public, or a
+// base that is not 64 lowercase hex characters, fails the form, whatever
+// the proof.
+func TestNameProofPriceRefusesWhatCheckNameRecordWould(t *testing.T) {
+	nv := loadNameVectors(t)
+	accepted := nv.Verifier[0]
+	if accepted.Expected != "accept" {
+		t.Fatalf("the first verifier vector is %q", accepted.Name)
+	}
+	for _, c := range []struct{ tier, base string }{
+		{"16", accepted.Base},
+		{"12", accepted.Base},
+		{"0", accepted.Base},
+		{"020", accepted.Base},
+		{"", accepted.Base},
+		{"85", accepted.Base},
+		{"20", strings.ToUpper(accepted.Base)},
+		{"20", accepted.Base[:62]},
+		{"20", ""},
+	} {
+		evt := nostr.Event{PubKey: accepted.Pubkey, Kind: KindNameRecord, Tags: [][]string{{"tier", c.tier}, {"base", c.base}, {"title", accepted.Title},
+			{"proof", accepted.Tags["proof"]}, {"mn", accepted.Tags["mn"]}, {"mp", accepted.Tags["mp"]}}}
+		if got := NameProofPrice(evt); got != "form" {
+			t.Errorf("tier %q base %q: %q, want form", c.tier, c.base, got)
+		}
+	}
+	evt := nostr.Event{PubKey: accepted.Pubkey, Kind: KindNameRecord, Tags: [][]string{{"tier", accepted.Tier}, {"base", accepted.Base}, {"title", accepted.Title},
+		{"proof", accepted.Tags["proof"]}, {"mn", accepted.Tags["mn"]}, {"mp", accepted.Tags["mp"]}}}
+	if got := NameProofPrice(evt); got != "" {
+		t.Fatalf("the accepted vector: %q", got)
 	}
 }

@@ -289,7 +289,13 @@ func CheckNameRecord(evt nostr.Event, now int64) (standing bool, reason string) 
 	if !isCanonicalDecimal(placed) {
 		return false, "placed malformed"
 	}
-	if p, _ := new(big.Int).SetString(placed, 10); p.Cmp(big.NewInt(evt.CreatedAt)) > 0 {
+	// A canonical decimal of more than 19 digits, or one past int64, is
+	// later than any created_at: refused without parsing it (a big integer
+	// of tens of thousands of digits costs milliseconds to read).
+	if len(placed) > 19 {
+		return false, "placed after created_at"
+	}
+	if p, err := strconv.ParseInt(placed, 10, 64); err != nil || p > evt.CreatedAt {
 		return false, "placed after created_at"
 	}
 	if evt.CreatedAt > now+NameClockSlack {
@@ -302,8 +308,8 @@ func CheckNameRecord(evt nostr.Event, now int64) (standing bool, reason string) 
 // to 3 of CYBERSPACE_V2 §5.11 with the replacements of DECK-0010
 // §8.19.12.5): "" when both pass, else the step that fails, "form" or
 // "price". One attempt, so one residue of a height 12 tree: microseconds. The
-// record must already pass CheckNameRecord, which leaves its tier and base
-// well formed.
+// record should already pass CheckNameRecord; a tier that is not public, or
+// a base that is not 64 lowercase hex characters, fails the form here too.
 func NameProofPrice(evt nostr.Event) string {
 	tierTag, _ := nameTag(evt, "tier")
 	baseHex, _ := nameTag(evt, "base")
@@ -311,6 +317,9 @@ func NameProofPrice(evt nostr.Event) string {
 	proof, _ := nameTag(evt, "proof")
 	mn, _ := nameTag(evt, "mn")
 	mp, _ := nameTag(evt, "mp")
+	if !isPublicTier(tierTag) || !isLowerHex(baseHex, 64) {
+		return "form"
+	}
 	tier, _ := strconv.Atoi(tierTag)
 	depth := merkleDepth(residueCount(tier))
 	if !isLowerHex(proof, 64) || !isLowerHex(mn, 16) || !isLowerHex(mp, mpLength(depth)) {

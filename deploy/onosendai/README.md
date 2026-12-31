@@ -134,6 +134,11 @@ canonical relay:
   before the record it replaces sends it again once that record is taken.
 - Size cap 36 KB (`kind_size_limits`), the floor §8.19.12.9 asks for: the
   longest record, a Sector's, is 31,165 B.
+- **Rolling back the binary:** a relay built before this check takes any
+  33346 record the whitelist lets in, junk included, and serves it for good.
+  So take 33346 out of `whitelist.yml` on the volume (and wait for the reload
+  in the log) BEFORE rolling back to an older binary; put it back only once a
+  binary with the check runs again.
 
 So every name record the relay serves cost its author the price, and a
 reader's pages of strangers' records hold no free junk. Readers check the same
@@ -408,3 +413,5 @@ Step 4 recreates the container, so right after it the watchers are fresh.
   write. `Failed` in the log means put the backup back.
 - **Rollback:** write the backup the same way, for example
   `$C exec -T relay sh -c 'cat > /data/whitelist.yml' < $B/whitelist.yml.$S`.
+  Rolling the binary back to a build without the name record check (before
+  cyberspace-relay #58): take 33346 out of the whitelist first, as above.
