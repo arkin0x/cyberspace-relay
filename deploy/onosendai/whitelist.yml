@@ -13,7 +13,10 @@
 # bag, chest or sealed entry and MUST NOT be published on its own (DECK-0010
 # §7.1, §10); its C says where it stands. 33344 (a standalone Aurora,
 # accepted 2026-12-16 to 2026-12-17) is refused: the Aurora is now an entry in
-# the room's bag (DECK-0010 §8.8, cyberspace a42bd4e).
+# the room's bag (DECK-0010 §8.8, cyberspace a42bd4e). 3346 (a Region Marker
+# entry, and the sign of a public tier) is refused: it is an entry in its
+# owner's bag and MUST NOT be published on its own (DECK-0010 §8.19.4); only
+# the name record, 33346, is.
 # config/deploy_onosendai_test.go checks this file.
 
 pubkey_whitelist:
@@ -68,6 +71,16 @@ kind_whitelist:
     # #d with no AUTH (§10). Its card, 3343, only rides inside bags and chests
     # and stays refused (header). Size cap in config.yml.
     - "33343"  # blueprint records, DECK-0010, addressable
+    # Region Marker name records (DECK-0010 §8.19.12, arkinox ruled public
+    # records for the three top tiers 2026-12-31): the public name of a
+    # Lattice, Nexus or Sector, signed by its owner, d = the name lookup
+    # (SHA-256 of the tier and the region's base), with a name proof. The
+    # relay checks each record as §8.19.12.9 says (server/handlers/kindchecks.go):
+    # its shape, its clock, and the proof's form and price; a picked-up record
+    # only in place of one it holds. Readers ask by #d with no AUTH. The
+    # Marker's entries and signs (3346) ride inside bags and stay refused
+    # (header). Size cap in config.yml.
+    - "33346"  # Region Marker name records, DECK-0010 §8.19.12, addressable
     # glyphbyte (owner, 2026-11-08: "make sure the onosendai relay accepts glyphbyte event kinds")
     - "1738"   # cairns: one URL, found by event-id prefix (glyphbyte spec/CAIRN.md)
     - "35129"  # the glyphbyte napplet (its HTML lives on Blossom; the event points to it)

@@ -7,6 +7,9 @@
 // a ProofChecker about the work proofs: SpecProofs, which checks every hop,
 // sidestep, boarding and ride at Level 1 (proofs.go, residue.go); see
 // verify.go and docs/region-gate.md.
+//
+// It also holds the checks a relay makes of the Region Marker's public name
+// records, kind 33346 (names.go), which share the residue machinery.
 package regiongate
 
 import (
