@@ -122,12 +122,17 @@ func mpLength(depth int) int { return hopSamples * (16*residueBlock + 64*depth) 
 // hopPrime is p_j (§5.9): the first odd n >= 2^61 + (the top 60 bits of the
 // first 8 bytes of SHA256(domain || previous_event_id || be64(j))) with no
 // factor in SMALL_ODD_PRIMES that is a base-2 strong probable prime.
-func hopPrime(prev []byte, j uint64) uint64 {
+func hopPrime(prev []byte, j uint64) uint64 { return residuePrime(hopPrimeDomain, prev, j) }
+
+// residuePrime is p_j under a prime domain and a 32-byte context: the hop
+// proof's (previous_event_id) or a name proof's (its seed, DECK-0010
+// §8.19.12.5). Only the domain and the context differ.
+func residuePrime(domain, ctx []byte, j uint64) uint64 {
 	var buf [8]byte
 	binary.BigEndian.PutUint64(buf[:], j)
 	h := sha256.New()
-	h.Write(hopPrimeDomain)
-	h.Write(prev)
+	h.Write(domain)
+	h.Write(ctx)
 	h.Write(buf[:])
 	x := binary.BigEndian.Uint64(h.Sum(nil)[:8]) >> 4
 	n := (uint64(1)<<primeBits + x) | 1
@@ -330,22 +335,30 @@ func (g hopGeometry) hopResidueCtx(ctx context.Context, p uint64) uint64 {
 
 // hopAttempt is one re-roll attempt (§5.10): G for this nonce.
 func hopAttempt(prev, seal []byte, nonce uint64) []byte {
+	return residueAttempt(hopPrimeDomain, hopGrindDomain, prev, seal, nonce)
+}
+
+// residueAttempt is one re-roll attempt under a prime and a grind domain and
+// a 32-byte context, the hop proof's or a name proof's (DECK-0010
+// §8.19.12.5): the grind tree's base comes from the attempt's seed, and its
+// residue is taken modulo p_0 of the same domain and context.
+func residueAttempt(primeDomain, grindDomain, ctx, seal []byte, nonce uint64) []byte {
 	var nb [8]byte
 	binary.BigEndian.PutUint64(nb[:], nonce)
 	h := sha256.New()
-	h.Write(hopGrindDomain)
-	h.Write(prev)
+	h.Write(grindDomain)
+	h.Write(ctx)
 	h.Write(seal)
 	h.Write(nb[:])
 	seed := h.Sum(nil)
 	gBase := new(big.Int).SetBytes(seed)
 	gBase.And(gBase, axisMask)
 	gBase = aligned(gBase, hopGrindHeight)
-	rg := residueRoot(gBase, hopGrindHeight, hopPrime(prev, 0))
+	rg := residueRoot(gBase, hopGrindHeight, residuePrime(primeDomain, ctx, 0))
 	var rb [8]byte
 	binary.BigEndian.PutUint64(rb[:], rg)
 	h = sha256.New()
-	h.Write(hopGrindDomain)
+	h.Write(grindDomain)
 	h.Write(seed)
 	h.Write(rb[:])
 	return h.Sum(nil)

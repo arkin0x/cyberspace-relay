@@ -3,6 +3,8 @@
 `wss://relay.onosendai.tech`. arkinox, 2026-10-11: "ALL I need is a relay
 that allows the anon kinds I specify and disallows everything else." Stock
 grain does this with its kind whitelist; this profile is configuration only.
+(One kind asks more of the relay program than the whitelist: the Region
+Marker's name records, 33346, which it checks as DECK-0010 asks; see below.)
 There is no `region.yml`, so the region gate is off. (The speakeasy relay is
 the other profile, `deploy/cyberspace`, which accepts any kind and gates by
 region.)
@@ -22,6 +24,7 @@ region.)
 | 33338 | Cyberspace TV upgrade announcements (ONOSENDAI): one per version; TV plays only the announcer key's | anyone |
 | 33339 | TERRAIN block layers (DECK-0009): one per builder key per chunk, replaced by `d`, sealed with the chunk's region key; at most 256 KB | anyone |
 | 33343 | blueprint records (DECK-0010): one per creator per lookup, replaced by `d`, the prize sealed with the key the arrangement makes; at most 104 KB. The card (3343) rides inside bags and chests and is refused alone | anyone |
+| 33346 | Region Marker name records (DECK-0010 §8.19.12): the public name of a Lattice, Nexus or Sector, one per owner per region, replaced by `d`, with a name proof the relay checks for its form and price; at most 36 KB. The Marker's entries and signs (3346) ride inside bags and are refused alone | anyone |
 | 1738, 35129 | glyphbyte: cairns (one URL, found by event-id prefix) and the glyphbyte napplet | anyone |
 | 0, 5, 7, 1111, 10000, 10002, 10050, 10063 | profiles, deletions, reactions, comments, mute lists, relay lists, DM inbox lists, Blossom lists | anyone |
 | 30078 | NIP-78 app data: ONOSENDAI's private record of your own hides (`d` = `onosendai/hides/<i>`), sealed to your own key | anyone |
@@ -34,6 +37,8 @@ Refused on purpose: 1, 4 (legacy NIP-04 DMs), 9735 and 30023. NIP-17 DMs
 3351, a Seeds seed, is refused too: it is an item inside a bag (DECK-0008 §8.2).
 So is 3343, a blueprint card: it rides inside a bag, room bag, chest or sealed
 entry and is never published on its own (DECK-0010 §7.1, §10).
+So is 3346, a Region Marker entry or sign: it is an entry in its owner's bag
+(DECK-0010 §8.19.4); only the name record, 33346, is published.
 RULED (arkinox, 2026-11-05): "ALL cyberspace and onosendai events must be
 accepted by our relay. Add them. But, we never want to accept bare kind 1s."
 A kind a Cyberspace or ONOSENDAI client starts publishing is added to
@@ -102,6 +107,42 @@ treats it:
   (`pubkey_kind_limits`). config.yml says why, and what the last one costs.
 - 23336, the voucher that ties a session key to a player, rides sealed inside
   a 23335. It stays refused alone: published bare it would name the player.
+
+33346 was added on 2026-12-31 for the Region Marker's public names
+(DECK-0010 §8.19.12, arkin0x/cyberspace #164; arkinox ruled public records for
+the three top tiers that day). A Lattice (height 20), Nexus (24) or Sector (30)
+is too large for a sealed name anyone could read, so its name is an
+addressable record signed by its owner, found by `d`, the name lookup (one
+SHA-256 of the tier and the region's base), and carrying a name proof: the
+residue openings of CYBERSPACE_V2 §5.9 to §5.11 over the region's integer,
+which cost the namer the region's Cantor work. Readers ask for it on crossing
+into a region, with no AUTH. Unlike every other kind here, the relay program
+checks each record before it stores it (`server/handlers/kindchecks.go`,
+`server/regiongate/names.go`), as DECK-0010 §8.19.12.9 and §10 ask of the
+canonical relay:
+
+- It refuses a record whose shape fails (check 3 of §8.19.12.6: each tag once
+  with two elements, version 1, a public tier, an aligned plane-0 base, `d` the
+  lookup of tier and base, the title, description and alt rules, `placed` not
+  after `created_at`), whose `created_at` is more than 300 s ahead of its
+  clock, or whose proof fails its form or its price (steps 1 to 3 of §5.11:
+  one attempt, microseconds). It never opens a sampled residue; readers do.
+  The reason comes back in the OK message, `invalid: name record (kind
+  33346): <reason>`.
+- It takes a picked-up record (`["status", "out"]`, no proof) only in place of
+  a record of the same owner and `d` it holds. A client whose pick-up arrives
+  before the record it replaces sends it again once that record is taken.
+- Size cap 36 KB (`kind_size_limits`), the floor §8.19.12.9 asks for: the
+  longest record, a Sector's, is 31,165 B.
+- **Rolling back the binary:** a relay built before this check takes any
+  33346 record the whitelist lets in, junk included, and serves it for good.
+  So take 33346 out of `whitelist.yml` on the volume (and wait for the reload
+  in the log) BEFORE rolling back to an older binary; put it back only once a
+  binary with the check runs again.
+
+So every name record the relay serves cost its author the price, and a
+reader's pages of strangers' records hold no free junk. Readers check the same
+again themselves, and the full proof too.
 
 30078 was added on 2026-11-15 for ONOSENDAI's hidden list sync (owner ruling,
 option A): one private record of your hides, NIP-44 sealed to your own key,
@@ -372,3 +413,5 @@ Step 4 recreates the container, so right after it the watchers are fresh.
   write. `Failed` in the log means put the backup back.
 - **Rollback:** write the backup the same way, for example
   `$C exec -T relay sh -c 'cat > /data/whitelist.yml' < $B/whitelist.yml.$S`.
+  Rolling the binary back to a build without the name record check (before
+  cyberspace-relay #58): take 33346 out of the whitelist first, as above.

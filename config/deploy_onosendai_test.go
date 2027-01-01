@@ -85,7 +85,8 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 	// Connect, 24133, added 2026-11-19 for ONOSENDAI's signer app login;
 	// TERRAIN block layers, 33339, added 2026-11-24, DECK-0009; blueprint
 	// records, 33343, added 2026-11-27, DECK-0010; beacon flares, 13334, added
-	// 2026-12-11; live state, 23335, added 2026-12-22).
+	// 2026-12-11; live state, 23335, added 2026-12-22; Region Marker name
+	// records, 33346, added 2026-12-31, DECK-0010 §8.19.12).
 	published := map[int]string{
 		3333:  "movement chain",
 		33330: "hidden bags",
@@ -117,6 +118,7 @@ func TestOnosendaiWhitelistAcceptsWhatClientsPublish(t *testing.T) {
 		33343: "blueprint records",
 		13334: "beacon flares",
 		23335: "live state",
+		33346: "Region Marker name records",
 	}
 	for k, what := range published {
 		if !kinds[k] {
@@ -168,6 +170,13 @@ func TestOnosendaiWhitelistRefusesWhatTheOwnerRefused(t *testing.T) {
 	// standalone kind, 33344 (accepted 2026-12-16 to 12-17), is refused again.
 	if kinds[33344] {
 		t.Error("whitelist.yml accepts kind 33344; an Aurora only rides inside the room's bag")
+	}
+	// A Region Marker entry, and the sign of a public tier, is an item in its
+	// owner's bag and MUST NOT be published on its own (DECK-0010 §8.19.4,
+	// §8.19.12.4): its C says where it stands. Only the name record, 33346,
+	// is published.
+	if kinds[3346] {
+		t.Error("whitelist.yml accepts kind 3346; a Region Marker entry only rides inside a bag")
 	}
 }
 
@@ -312,6 +321,12 @@ func nip01Event(t *testing.T, kind int, content string, tags [][]string) []byte 
 // alt and prize text 280. The sealed prize fills the rest. The DECK bounds
 // nothing else that can hold such a character, except fields and tags a
 // reader ignores; the cap is the 106,496 B §10 asks for.
+// For a Region Marker name record (33346), the bound is the longest standing
+// record DECK-0010 §8.19.12.3 lets a writer sign: a Sector's (the widest mp,
+// 28,672 characters), with every tag it allows, and the title (32 code
+// points), the description (280) and the alt (280 bytes) all made of a
+// character json.Marshal writes in six bytes. A writer writes no other tag.
+// The cap is the 36,864 B §8.19.12.9 and §10 ask for.
 func TestOnosendaiCapsFitAnUpperBound(t *testing.T) {
 	cfg := onosendaiConfig(t)
 	limiter := NewSizeLimiter(cfg.RateLimit.MaxEventSize)
@@ -408,6 +423,26 @@ func TestOnosendaiCapsFitAnUpperBound(t *testing.T) {
 		t.Errorf("kind 33343 is capped at %d B, under the 106,496 B DECK-0010 §10 asks for", c)
 	}
 
+	// The longest standing name record (DECK-0010 §8.19.12.3), a Sector's.
+	nameContent := strings.Repeat("<", 280)
+	nameTags := [][]string{
+		{"d", hex64},
+		{"version", "1"},
+		{"tier", "30"},
+		{"base", hex64},
+		{"title", strings.Repeat("<", 32)},
+		{"placed", "18000000000"},
+		{"proof", hex64},
+		{"mn", strings.Repeat("a", 16)},
+		{"mp", strings.Repeat("a", 28_672)},
+		{"alt", strings.Repeat("&", 280)},
+	}
+	// DECK-0010 §8.19.12.9 and §10: a relay SHOULD cap the kind no lower than
+	// 36,864 B, and the canonical relay MUST.
+	if c, ok := caps[33346]; ok && c < 36_864 {
+		t.Errorf("kind 33346 is capped at %d B, under the 36,864 B DECK-0010 §8.19.12.9 asks for", c)
+	}
+
 	for _, c := range []struct {
 		kind    int
 		what    string
@@ -419,6 +454,7 @@ func TestOnosendaiCapsFitAnUpperBound(t *testing.T) {
 		{33338, "TV upgrade announcement", words, announceTags},
 		{33339, "TERRAIN block layer", layerContent, layerTags},
 		{33343, "blueprint record", recordContent, recordTags},
+		{33346, "Region Marker name record", nameContent, nameTags},
 	} {
 		limit, ok := caps[c.kind]
 		if !ok {

@@ -189,6 +189,8 @@ func HandleEvent(client nostr.ClientInterface, message []interface{}) {
 		authed := GetAuthedPubkey(client)
 		gate = func(ctx context.Context, evt nostr.Event) (bool, string) { return scope.Admit(ctx, authed, evt) }
 	}
+	// A kind's own checks (kindchecks.go) run first, against this store.
+	gate = withKindChecks(db.Query, gate)
 
 	// A copy of an event in flight, or stored a moment ago and not yet
 	// indexed, is a duplicate the database cannot see yet (inflight.go).

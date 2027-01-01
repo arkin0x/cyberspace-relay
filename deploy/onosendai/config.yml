@@ -222,6 +222,18 @@ rate_limit:
     # bags and chests, under max_event_size.
     - kind: 33343 # blueprint record
       max_size: 106496 # 104KB - the DECK's 98,304 B limit plus room for json.Marshal escapes (DECK-0010 §10)
+    # Region Marker name records (DECK-0010 §8.19.12.9, §10), 2026-12-31: the
+    # longest standing record, a Sector's, is 31,165 B as a full event in
+    # NIP-01's JSON. Its mp is 28,672 hex characters; the rest is hex, digits
+    # and fixed words, except three free-text fields where grain's
+    # json.Marshal turns each <, > or & into six bytes: title (32 characters),
+    # description (280 characters) and alt (280 bytes), at most 2,960 B more.
+    # The DECK asks a relay to cap the kind no lower than 36,864 B, which also
+    # covers a relay that writes each 4-byte character as two \u escapes
+    # (34,791 B). The Marker's entries and signs (3346) are not whitelisted:
+    # they ride sealed inside bags, under max_event_size.
+    - kind: 33346 # Region Marker name record
+      max_size: 36864 # 36KB - the floor DECK-0010 §8.19.12.9 and §10 ask for
     # ONOSENDAI hidden list record (NIP-78), 2026-11-15: a shard's sealed text is
     # at most 40,000 base64 characters before NIP-44 (about 54,700 after), plus
     # the wrapped record key (some 200 B), a d and a client tag. Base64 has no
